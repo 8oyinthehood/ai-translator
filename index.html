@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="kk" class="dark">
+<head>
+    <link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#6366f1">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Translator</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="https://i.ibb.co.com/8DFGZ6Zg/A.png">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Inter Font & FontAwesome 6 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-image:
+                radial-gradient(circle at 15% 20%, rgba(16, 185, 129, 0.08), transparent 35%),
+                radial-gradient(circle at 85% 80%, rgba(20, 184, 166, 0.07), transparent 35%);
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Сырғымалы анимациялы тіл ауыстырғыш */
+        #langSlider {
+            transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        width 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .lang-tab {
+            transition: color 0.25s ease, transform 0.18s ease;
+        }
+        .lang-tab:active {
+            transform: scale(0.95);
+        }
+
+        /* Аударма нәтижесінің шығу анимациясы */
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-result {
+            animation: fadeSlideIn 0.3s ease-out forwards;
+        }
+
+        /* Кері ауыстыру батырмасының айналуы */
+        @keyframes spin180 {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(180deg); }
+        }
+        .spin-once {
+            animation: spin180 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Скроллбар стилі */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.6);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(16, 185, 129, 0.6);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-center selection:bg-emerald-500 selection:text-white relative overflow-x-hidden">
+
+    <!-- Жоғарғы оң бұрыштағы 2 батырма (Тарих және Баптаулар) -->
+    <div class="fixed top-4 right-4 z-40 flex items-center space-x-2.5">
+        <!-- History Drawer Toggle Button -->
+        <button onclick="openHistoryDrawer()" class="relative w-10 h-10 rounded-xl bg-slate-900/85 backdrop-blur-md border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:border-emerald-500/50 transition shadow-lg" title="Аудармалар тарихы">
+            <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+            <span id="historyBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center shadow">0</span>
+        </button>
+
+        <!-- Settings Button -->
+        <button onclick="openSettings()" class="w-10 h-10 rounded-xl bg-slate-900/85 backdrop-blur-md border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:border-emerald-500/50 transition shadow-lg" title="API Баптаулары">
+            <i class="fa-solid fa-gear text-sm"></i>
+        </button>
+    </div>
+
+    <!-- API Key Modal -->
+    <div id="apiKeyModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md hidden px-4">
+        <div class="glass-panel p-7 rounded-2xl max-w-md w-full shadow-2xl border border-slate-700/80 relative">
+            <button onclick="closeSettings()" class="absolute top-4 right-4 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/70 transition" title="Жабу">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                    <i class="fa-solid fa-key text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-white">API Кілтін енгізіңіз</h3>
+                    <span class="inline-block mt-0.5 text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 font-mono">gemini-3.5-flash-lite</span>
+                </div>
+            </div>
+
+            <p class="text-slate-400 text-sm mb-5 leading-relaxed">
+                Google Gemini API кілтін енгізіңіз. Кілт тек сіздің браузеріңізде (<span class="text-slate-300 font-mono text-xs">localStorage</span>) сақталады.
+            </p>
+
+            <div class="space-y-3.5">
+                <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition text-sm">
+                <button onclick="saveApiKey()" class="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-medium py-3 rounded-xl transition shadow-lg shadow-emerald-600/25 text-sm">
+                    Сақтау
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Slide-Over Drawer -->
+    <div id="historyBackdrop" onclick="closeHistoryDrawer()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden opacity-0 transition-opacity duration-300"></div>
+    <aside id="historyDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-slate-950/95 backdrop-blur-xl border-l border-slate-800 z-50 transform translate-x-full transition-transform duration-300 ease-out flex flex-col shadow-2xl">
+        <!-- Drawer Header -->
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+                <i class="fa-solid fa-clock-rotate-left text-emerald-400"></i>
+                <h2 class="text-base font-semibold text-white">Аудармалар тарихы</h2>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button onclick="clearAllHistory()" id="clearHistoryBtn" class="text-xs text-slate-400 hover:text-rose-400 px-2.5 py-1.5 rounded-lg hover:bg-slate-800/80 transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-trash-can text-[11px]"></i>
+                    <span>Барлығын тазарту</span>
+                </button>
+                <button onclick="closeHistoryDrawer()" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Search Input -->
+        <div class="p-4 border-b border-slate-800/80">
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                <input type="text" id="historySearch" oninput="renderHistoryList()" placeholder="Тарихтан іздеу..." class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500/70 transition">
+            </div>
+        </div>
+
+        <!-- History Items List -->
+        <div id="historyList" class="flex-grow overflow-y-auto p-4 space-y-3">
+            <!-- Динамикалық түрде толтырылады -->
+        </div>
+    </aside>
+
+    <!-- Main Translator Container -->
+    <main class="max-w-6xl mx-auto px-4 py-16 sm:py-12 w-full">
+        <div class="relative grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+
+            <!-- Left Panel: Source Input -->
+            <div class="glass-panel rounded-2xl flex flex-col overflow-hidden shadow-2xl min-h-[360px]">
+                <!-- Top Bar -->
+                <div class="px-4 py-2.5 bg-slate-900/70 border-b border-slate-800/90 flex justify-between items-center gap-2 min-h-[58px]">
+                    <!-- Тек 3 мәнер: Ауызекі (әдепкі), Ресми, Логистик -->
+                    <select id="toneSelect" class="bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-200 focus:outline-none focus:border-emerald-500 transition cursor-pointer">
+                        <option value="casual" selected>Ауызекі</option>
+                        <option value="formal">Ресми</option>
+                        <option value="logistics">Логистик</option>
+                    </select>
+
+                    <button onclick="clearSource()" class="text-xs text-slate-400 hover:text-rose-400 transition flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-800/70">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Тазарту</span>
+                    </button>
+                </div>
+
+                <!-- Input Area -->
+                <div class="p-4 flex-grow flex flex-col">
+                    <textarea id="sourceText" rows="7" placeholder="Мәтінді осында енгізіңіз... (Ctrl+Enter)" class="w-full bg-transparent text-slate-100 placeholder-slate-500 focus:outline-none resize-none flex-grow text-base leading-relaxed"></textarea>
+
+                    <div class="flex justify-between items-center pt-3 border-t border-slate-800/70 mt-2">
+                        <span id="charCount" class="text-xs text-slate-500 font-medium">0 символ</span>
+                        <button onclick="translateText()" id="translateBtn" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-95 text-white font-medium px-6 py-2.5 rounded-xl transition shadow-lg shadow-emerald-600/20 flex items-center space-x-2 text-sm">
+                            <i id="translateIcon" class="fa-solid fa-language"></i>
+                            <span>Аудару</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Swap Button (⇄) -->
+            <div class="flex lg:absolute lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 justify-center z-20 -my-3 lg:my-0">
+                <button id="swapBtn" onclick="swapLanguages()" title="Кері аудару (орындарын ауыстыру)" class="w-11 h-11 rounded-full bg-slate-900 border border-slate-700 hover:border-emerald-500 text-slate-300 hover:text-emerald-400 shadow-xl shadow-black/60 flex items-center justify-center transition-all hover:scale-110 active:scale-95">
+                    <i id="swapIcon" class="fa-solid fa-arrow-right-arrow-left text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Right Panel: Translation Output -->
+            <div class="glass-panel rounded-2xl flex flex-col overflow-hidden shadow-2xl relative min-h-[360px]">
+                <!-- Top Bar -->
+                <div class="px-4 py-2.5 bg-slate-900/70 border-b border-slate-800/90 flex justify-between items-center gap-2 min-h-[58px]">
+                    <!-- Анимациялы 3 тілді ауыстырғыш -->
+                    <div id="langSwitcher" class="relative inline-flex items-center bg-slate-950/90 border border-slate-800 rounded-xl p-1">
+                        <!-- Сырғитын фон индикаторы -->
+                        <div id="langSlider" class="absolute top-1 bottom-1 left-0 bg-emerald-600 rounded-lg shadow-md shadow-emerald-600/30 pointer-events-none"></div>
+
+                        <button onclick="setTargetLanguage('kk')" id="langBtn-kk" class="lang-tab relative z-10 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-white">
+                            Қазақша
+                        </button>
+                        <button onclick="setTargetLanguage('en')" id="langBtn-en" class="lang-tab relative z-10 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200">
+                            English
+                        </button>
+                        <button onclick="setTargetLanguage('ru')" id="langBtn-ru" class="lang-tab relative z-10 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200">
+                            Русский
+                        </button>
+                    </div>
+
+                    <button onclick="copyResult()" class="text-xs text-slate-400 hover:text-emerald-400 transition flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-800/70 shrink-0">
+                        <i class="fa-solid fa-copy"></i>
+                        <span class="hidden sm:inline">Көшіру</span>
+                    </button>
+                </div>
+
+                <!-- Output Area -->
+                <div class="p-4 flex-grow flex flex-col relative">
+                    <!-- Loading Overlay -->
+                    <div id="loadingOverlay" class="absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center hidden z-10">
+                        <div class="flex items-center space-x-3 text-emerald-400 bg-slate-900/90 px-4 py-2.5 rounded-xl border border-slate-800 shadow-lg">
+                            <i class="fa-solid fa-spinner fa-spin text-lg"></i>
+                            <span class="font-medium text-sm">Аударылуда...</span>
+                        </div>
+                    </div>
+
+                    <!-- Негізгі аударма мәтіні -->
+                    <div id="targetText" class="w-full bg-transparent text-slate-100 min-h-[150px] flex-grow text-base leading-relaxed whitespace-pre-wrap select-all"></div>
+
+                    <!-- Кері аударма (Back-Translation) блогы -->
+                    <div id="backTranslationBox" class="hidden mt-4 pt-3 border-t border-slate-800/80 animate-result">
+                        <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-xs font-medium text-emerald-400 flex items-center space-x-1.5">
+                                    <i class="fa-solid fa-rotate-left text-[11px]"></i>
+                                    <span>Кері аударма</span>
+                                    <span id="detectedLangBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-normal hidden"></span>
+                                </span>
+                                <button onclick="copyBackTranslation()" class="text-xs text-slate-500 hover:text-emerald-400 transition px-1.5 py-0.5 rounded hover:bg-slate-800" title="Кері аударманы көшіру">
+                                    <i class="fa-solid fa-copy"></i>
+                                </button>
+                            </div>
+                            <div id="backTranslationText" class="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap select-all"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700/90 transform translate-y-24 opacity-0 transition-all duration-300 z-50 flex items-center space-x-2.5 pointer-events-none">
+        <i id="toastIcon" class="fa-solid fa-check text-emerald-400"></i>
+        <span id="toastMsg" class="text-sm font-medium"></span>
+    </div>
+
+    <script>
+        // ==========================================
+        // Конфигурация және күй (State)
+        // ==========================================
+        const MODEL_NAME = 'gemini-3.5-flash-lite';
+        const STORAGE_KEY_API = 'gemini_api_key';
+        const STORAGE_KEY_LANG = 'gemini_target_lang';
+        const DB_NAME = 'GeminiTranslatorDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'history';
+
+        const langNames = {
+            kk: 'Kazakh (қазақ тілі)',
+            en: 'English',
+            ru: 'Russian (русский язык)'
+        };
+
+        const langLabels = {
+            kk: 'Қазақша',
+            en: 'English',
+            ru: 'Русский'
+        };
+
+        const toneLabels = {
+            casual: 'Ауызекі',
+            formal: 'Ресми',
+            logistics: 'Логистик'
+        };
+
+        const toneBadgeColors = {
+            casual: 'bg-sky-500/15 text-sky-400 border-sky-500/25',
+            formal: 'bg-violet-500/15 text-violet-400 border-violet-500/25',
+            logistics: 'bg-amber-500/15 text-amber-400 border-amber-500/25'
+        };
+
+        // localStorage-тен сақталған тілді жүктеу
+        let savedTargetLang = localStorage.getItem(STORAGE_KEY_LANG);
+        let currentTargetLang = ['kk', 'en', 'ru'].includes(savedTargetLang) ? savedTargetLang : 'kk';
+        let lastDetectedLang = null;
+        let db = null;
+        let historyCache = [];
+        let clearConfirmTimeout = null;
+        let isConfirmingClear = false;
+
+        // ==========================================
+        // IndexedDB Баптаулары
+        // ==========================================
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error('IndexedDB қолдау көрсетілмейді.'));
+                    return;
+                }
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+                request.onupgradeneeded = (event) => {
+                    const database = event.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        const store = database.createObjectStore(STORE_NAME, {
+                            keyPath: 'id',
+                            autoIncrement: true
+                        });
+                        store.createIndex('timestamp', 'timestamp', { unique: false });
+                    }
+                };
+
+                request.onsuccess = (event) => {
+                    db = event.target.result;
+                    loadHistoryFromDB().then(resolve);
+                };
+
+                request.onerror = (event) => {
+                    console.error('IndexedDB қатесі:', event.target.error);
+                    reject(event.target.error);
+                };
+            });
+        }
+
+        function saveTranslationToDB(record) {
+            return new Promise((resolve, reject) => {
+                if (!db) return resolve();
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.add(record);
+
+                req.onsuccess = () => {
+                    loadHistoryFromDB().then(resolve);
+                };
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        function loadHistoryFromDB() {
+            return new Promise((resolve, reject) => {
+                if (!db) return resolve([]);
+                const tx = db.transaction(STORE_NAME, 'readonly');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.getAll();
+
+                req.onsuccess = () => {
+                    // Ең жаңаларын жоғарыға сұрыптау
+                    historyCache = (req.result || []).sort((a, b) => b.timestamp - a.timestamp);
+                    updateHistoryBadge();
+                    renderHistoryList();
+                    resolve(historyCache);
+                };
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        function deleteHistoryItemFromDB(id, event) {
+            if (event) event.stopPropagation();
+            if (!db) return;
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            const store = tx.objectStore(STORE_NAME);
+            store.delete(id).onsuccess = () => {
+                loadHistoryFromDB();
+                showToast('Жазба өшірілді', 'success');
+            };
+        }
+
+        function clearAllHistory() {
+            if (!db || historyCache.length === 0) return;
+
+            const btn = document.getElementById('clearHistoryBtn');
+            if (!isConfirmingClear) {
+                isConfirmingClear = true;
+                btn.innerHTML = `<i class="fa-solid fa-check text-[11px]"></i><span>Растау</span>`;
+                btn.classList.add('text-rose-400', 'bg-rose-500/15');
+                clearTimeout(clearConfirmTimeout);
+                clearConfirmTimeout = setTimeout(() => {
+                    resetClearHistoryBtn();
+                }, 3000);
+                return;
+            }
+
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            const store = tx.objectStore(STORE_NAME);
+            store.clear().onsuccess = () => {
+                resetClearHistoryBtn();
+                loadHistoryFromDB();
+                showToast('Тарих толығымен тазартылды', 'success');
+            };
+        }
+
+        function resetClearHistoryBtn() {
+            isConfirmingClear = false;
+            const btn = document.getElementById('clearHistoryBtn');
+            if (!btn) return;
+            btn.innerHTML = `<i class="fa-solid fa-trash-can text-[11px]"></i><span>Барлығын тазарту</span>`;
+            btn.classList.remove('text-rose-400', 'bg-rose-500/15');
+        }
+
+        function updateHistoryBadge() {
+            const badge = document.getElementById('historyBadge');
+            const count = historyCache.length;
+            if (count > 0) {
+                badge.textContent = count > 99 ? '99+' : count;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function formatTimestamp(ts) {
+            const d = new Date(ts);
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str || '';
+            return div.innerHTML;
+        }
+
+        function renderHistoryList() {
+            const listEl = document.getElementById('historyList');
+            const query = (document.getElementById('historySearch')?.value || '').trim().toLowerCase();
+
+            const filtered = historyCache.filter(item => {
+                if (!query) return true;
+                return (
+                    (item.sourceText || '').toLowerCase().includes(query) ||
+                    (item.translation || '').toLowerCase().includes(query) ||
+                    (item.backTranslation || '').toLowerCase().includes(query)
+                );
+            });
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-16 text-center text-slate-500">
+                        <i class="fa-solid fa-clock-rotate-left text-3xl mb-3 opacity-40"></i>
+                        <p class="text-sm">${query ? 'Сәйкес жазба табылмады' : 'Аудармалар тарихы бос'}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(item => {
+                const toneName = toneLabels[item.tone] || 'Ауызекі';
+                const toneClass = toneBadgeColors[item.tone] || toneBadgeColors.casual;
+                const targetLabel = langLabels[item.targetLang] || item.targetLang;
+
+                return `
+                    <div onclick="loadHistoryItem(${item.id})" class="group bg-slate-900/70 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 rounded-xl p-3.5 cursor-pointer transition">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center flex-wrap gap-1.5">
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md border ${toneClass}">${toneName}</span>
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">${targetLabel}</span>
+                                <span class="text-[10px] text-slate-500">${formatTimestamp(item.timestamp)}</span>
+                            </div>
+                            <div class="flex items-center space-x-1 opacity-70 group-hover:opacity-100 transition">
+                                <button onclick="copyHistoryTranslation(${item.id}, event)" class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:bg-slate-800 transition" title="Аударманы көшіру">
+                                    <i class="fa-solid fa-copy text-xs"></i>
+                                </button>
+                                <button onclick="deleteHistoryItemFromDB(${item.id}, event)" class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition" title="Өшіру">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 line-clamp-2 mb-1.5">${escapeHtml(item.sourceText)}</p>
+                        <p class="text-sm text-slate-100 font-medium line-clamp-2">${escapeHtml(item.translation)}</p>
+                        ${item.backTranslation ? `<p class="text-xs text-slate-500 mt-1.5 pt-1.5 border-t border-slate-800/80 line-clamp-1"><i class="fa-solid fa-rotate-left text-[10px] mr-1 text-emerald-500/70"></i>${escapeHtml(item.backTranslation)}</p>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function loadHistoryItem(id) {
+            const item = historyCache.find(x => x.id === id);
+            if (!item) return;
+
+            document.getElementById('sourceText').value = item.sourceText || '';
+            updateCharCount();
+
+            if (item.tone && ['casual', 'formal', 'logistics'].includes(item.tone)) {
+                document.getElementById('toneSelect').value = item.tone;
+            }
+
+            if (item.targetLang && ['kk', 'en', 'ru'].includes(item.targetLang)) {
+                setTargetLanguage(item.targetLang, false);
+            }
+
+            const targetEl = document.getElementById('targetText');
+            targetEl.textContent = item.translation || '';
+            lastDetectedLang = item.detectedLang || null;
+
+            const backBox = document.getElementById('backTranslationBox');
+            const backEl = document.getElementById('backTranslationText');
+            const badgeEl = document.getElementById('detectedLangBadge');
+
+            if (item.backTranslation) {
+                backEl.textContent = item.backTranslation;
+                if (item.detectedLang) {
+                    badgeEl.textContent = langLabels[item.detectedLang] || item.detectedLang.toUpperCase();
+                    badgeEl.classList.remove('hidden');
+                } else {
+                    badgeEl.classList.add('hidden');
+                }
+                backBox.classList.remove('hidden');
+            } else {
+                backBox.classList.add('hidden');
+            }
+
+            closeHistoryDrawer();
+        }
+
+        function copyHistoryTranslation(id, event) {
+            if (event) event.stopPropagation();
+            const item = historyCache.find(x => x.id === id);
+            if (item && item.translation) {
+                copyToClipboard(item.translation, 'Аударма көшірілді!');
+            }
+        }
+
+        // ==========================================
+        // Drawer басқару
+        // ==========================================
+        function openHistoryDrawer() {
+            const backdrop = document.getElementById('historyBackdrop');
+            const drawer = document.getElementById('historyDrawer');
+            backdrop.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                backdrop.classList.remove('opacity-0');
+                drawer.classList.remove('translate-x-full');
+            });
+            renderHistoryList();
+        }
+
+        function closeHistoryDrawer() {
+            const backdrop = document.getElementById('historyBackdrop');
+            const drawer = document.getElementById('historyDrawer');
+            backdrop.classList.add('opacity-0');
+            drawer.classList.add('translate-x-full');
+            resetClearHistoryBtn();
+            setTimeout(() => {
+                backdrop.classList.add('hidden');
+            }, 300);
+        }
+
+        // ==========================================
+        // Инициализация
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initDB().catch(() => {});
+
+            const savedKey = localStorage.getItem(STORAGE_KEY_API);
+            if (!savedKey) {
+                document.getElementById('apiKeyModal').classList.remove('hidden');
+            }
+
+            // Сақталған тілге слайдерді қою
+            updateLangSlider(currentTargetLang, false);
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => updateLangSlider(currentTargetLang, false));
+            }
+            window.addEventListener('resize', () => updateLangSlider(currentTargetLang, false));
+
+            const sourceText = document.getElementById('sourceText');
+            sourceText.addEventListener('input', updateCharCount);
+            sourceText.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    translateText();
+                }
+            });
+
+            document.getElementById('apiKeyInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') saveApiKey();
+            });
+        });
+
+        function updateCharCount() {
+            const len = document.getElementById('sourceText').value.length;
+            document.getElementById('charCount').textContent = `${len} символ`;
+        }
+
+        // ==========================================
+        // Анимациялы тіл ауыстырғыш + localStorage
+        // ==========================================
+        function updateLangSlider(lang, animate = true) {
+            const activeBtn = document.getElementById(`langBtn-${lang}`);
+            const slider = document.getElementById('langSlider');
+            if (!activeBtn || !slider) return;
+
+            if (!animate) {
+                slider.style.transition = 'none';
+            } else {
+                slider.style.transition = '';
+            }
+
+            slider.style.width = `${activeBtn.offsetWidth}px`;
+            slider.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+
+            if (!animate) {
+                void slider.offsetWidth;
+                slider.style.transition = '';
+            }
+
+            ['kk', 'en', 'ru'].forEach(l => {
+                const btn = document.getElementById(`langBtn-${l}`);
+                if (l === lang) {
+                    btn.classList.remove('text-slate-400', 'hover:text-slate-200');
+                    btn.classList.add('text-white');
+                } else {
+                    btn.classList.remove('text-white');
+                    btn.classList.add('text-slate-400', 'hover:text-slate-200');
+                }
+            });
+        }
+
+        function setTargetLanguage(lang, autoTranslate = true) {
+            const changed = currentTargetLang !== lang;
+            currentTargetLang = lang;
+            localStorage.setItem(STORAGE_KEY_LANG, lang);
+            updateLangSlider(lang, true);
+
+            const text = document.getElementById('sourceText').value.trim();
+            if (changed && autoTranslate && text) {
+                translateText();
+            }
+        }
+
+        // ==========================================
+        // API Key Modal
+        // ==========================================
+        function saveApiKey() {
+            const keyInput = document.getElementById('apiKeyInput').value.trim();
+            if (!keyInput) {
+                showToast('API кілтін енгізіңіз!', 'error');
+                return;
+            }
+            localStorage.setItem(STORAGE_KEY_API, keyInput);
+            document.getElementById('apiKeyModal').classList.add('hidden');
+            showToast('API кілті сақталды!', 'success');
+        }
+
+        function openSettings() {
+            document.getElementById('apiKeyInput').value = localStorage.getItem(STORAGE_KEY_API) || '';
+            document.getElementById('apiKeyModal').classList.remove('hidden');
+        }
+
+        function closeSettings() {
+            document.getElementById('apiKeyModal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // Тазарту, Ауыстыру, Көшіру, Toast
+        // ==========================================
+        function clearSource() {
+            document.getElementById('sourceText').value = '';
+            document.getElementById('targetText').textContent = '';
+            document.getElementById('backTranslationText').textContent = '';
+            document.getElementById('backTranslationBox').classList.add('hidden');
+            lastDetectedLang = null;
+            updateCharCount();
+        }
+
+        function swapLanguages() {
+            const targetEl = document.getElementById('targetText');
+            const sourceEl = document.getElementById('sourceText');
+            const translated = targetEl.textContent.trim();
+
+            if (!translated || translated.startsWith('❌')) {
+                showToast('Алдымен мәтінді аударыңыз.', 'error');
+                return;
+            }
+
+            const icon = document.getElementById('swapIcon');
+            icon.classList.remove('spin-once');
+            void icon.offsetWidth;
+            icon.classList.add('spin-once');
+
+            sourceEl.value = translated;
+            updateCharCount();
+
+            if (lastDetectedLang && ['kk', 'en', 'ru'].includes(lastDetectedLang) && lastDetectedLang !== currentTargetLang) {
+                setTargetLanguage(lastDetectedLang, false);
+            }
+
+            translateText();
+        }
+
+        function copyToClipboard(text, message) {
+            if (!text) return;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(message, 'success');
+            } catch {
+                showToast('Көшіру мүмкін болмады', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function copyResult() {
+            const resultText = document.getElementById('targetText').textContent.trim();
+            copyToClipboard(resultText, 'Аударма көшірілді!');
+        }
+
+        function copyBackTranslation() {
+            const backText = document.getElementById('backTranslationText').textContent.trim();
+            copyToClipboard(backText, 'Кері аударма көшірілді!');
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMsg.textContent = msg;
+            toastIcon.className = type === 'success'
+                ? 'fa-solid fa-check text-emerald-400'
+                : 'fa-solid fa-triangle-exclamation text-rose-400';
+
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 2800);
+        }
+
+        // ==========================================
+        // Gemini API Сұрауы (Exponential Backoff)
+        // ==========================================
+        async function fetchWithRetry(url, options, retries = 3, delay = 1000) {
+            try {
+                const response = await fetch(url, options);
+                if (!response.ok) {
+                    if (response.status === 429 && retries > 0) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        return fetchWithRetry(url, options, retries - 1, delay * 2);
+                    }
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.error?.message || `HTTP қатесі: ${response.status}`);
+                }
+                return await response.json();
+            } catch (error) {
+                if (retries > 0) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return fetchWithRetry(url, options, retries - 1, delay * 2);
+                }
+                throw error;
+            }
+        }
+
+        function getToneInstruction(tone) {
+            if (tone === 'formal') {
+                return 'Use a formal, polite, business/official tone.';
+            }
+            if (tone === 'logistics') {
+                return 'Use a professional freight & logistics industry tone tailored for a logistics manager communicating with drivers, dispatchers, carriers, brokers, and clients. Use accurate, natural transport and logistics terminology in the target language (e.g., ставка, погрузка, выгрузка, фура, тент, реф, ТТН, CMR, СВХ, растаможка, простой, догруз, заявка in Russian, or exact equivalents in Kazakh/English). Keep it clear, concise, and businesslike.';
+            }
+            return 'Use a natural, everyday conversational (casual) tone.';
+        }
+
+        async function translateText() {
+            const apiKey = localStorage.getItem(STORAGE_KEY_API);
+            if (!apiKey) {
+                openSettings();
+                return;
+            }
+
+            const text = document.getElementById('sourceText').value.trim();
+            if (!text) {
+                showToast('Аударылатын мәтінді енгізіңіз.', 'error');
+                return;
+            }
+
+            const tone = document.getElementById('toneSelect').value;
+            const targetLangName = langNames[currentTargetLang];
+            const toneInstruction = getToneInstruction(tone);
+
+            const systemPrompt = `You are an expert professional translator.
+1. Detect the source language of the user's text (use ISO code like "kk", "en", "ru", or the appropriate ISO code).
+2. Translate the text accurately and naturally into ${targetLangName}. ${toneInstruction}
+3. Provide a faithful back-translation of your translated text back into the detected original source language so the user can verify the exact meaning.
+Return ONLY valid JSON with this exact schema:
+{
+  "detected_lang": "kk" | "en" | "ru" | "other_code",
+  "translation": "translated text in target language",
+  "back_translation": "translation of the translated text back into the original source language"
+}`;
+
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            loadingOverlay.classList.remove('hidden');
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: text }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: 'application/json'
+                }
+            };
+
+            try {
+                const data = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawText) {
+                    throw new Error('API-дан жарамсыз жауап келді.');
+                }
+
+                let translation = '';
+                let backTranslation = '';
+                let detectedLang = '';
+
+                try {
+                    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+                    const parsed = JSON.parse(cleaned);
+                    translation = (parsed.translation || '').trim();
+                    backTranslation = (parsed.back_translation || '').trim();
+                    detectedLang = (parsed.detected_lang || '').toLowerCase().trim();
+                } catch {
+                    translation = rawText.trim();
+                }
+
+                // Негізгі аударманы шығару
+                const targetEl = document.getElementById('targetText');
+                targetEl.classList.remove('animate-result');
+                void targetEl.offsetWidth;
+                targetEl.textContent = translation;
+                targetEl.classList.add('animate-result');
+
+                lastDetectedLang = detectedLang;
+
+                // Кері аударманы көрсету
+                const backBox = document.getElementById('backTranslationBox');
+                const backEl = document.getElementById('backTranslationText');
+                const badgeEl = document.getElementById('detectedLangBadge');
+
+                if (backTranslation) {
+                    backEl.textContent = backTranslation;
+                    if (detectedLang) {
+                        badgeEl.textContent = langLabels[detectedLang] || detectedLang.toUpperCase();
+                        badgeEl.classList.remove('hidden');
+                    } else {
+                        badgeEl.classList.add('hidden');
+                    }
+                    backBox.classList.remove('hidden');
+                } else {
+                    backBox.classList.add('hidden');
+                }
+
+                // IndexedDB-ға сақтау
+                if (translation) {
+                    await saveTranslationToDB({
+                        sourceText: text,
+                        translation,
+                        backTranslation,
+                        detectedLang,
+                        targetLang: currentTargetLang,
+                        tone,
+                        timestamp: Date.now()
+                    });
+                }
+            } catch (err) {
+                console.error(err);
+                showToast(err.message || 'Қате орын алды!', 'error');
+                document.getElementById('targetText').textContent = '❌ ' + (err.message || 'Қате орын алды!');
+                document.getElementById('backTranslationBox').classList.add('hidden');
+            } finally {
+                loadingOverlay.classList.add('hidden');
+            }
+        }
+    </script>
+    <script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js");
+  });
+}
+</script>
+</body>
+</html>
