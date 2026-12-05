@@ -939,5 +939,106 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
+    
+<script>
+(() => {
+  let deferredPrompt = null;
+
+  // Install button
+  const installBtn = document.createElement("button");
+
+  installBtn.id = "pwaInstallBtn";
+  installBtn.innerHTML = "📲 AI Translator орнату";
+
+  Object.assign(installBtn.style, {
+    position: "fixed",
+    bottom: "20px",
+    left: "50%",
+    transform: "translateX(-50%)",
+    padding: "14px 24px",
+    background: "#6366f1",
+    color: "#ffffff",
+    border: "none",
+    borderRadius: "14px",
+    fontSize: "16px",
+    fontWeight: "bold",
+    cursor: "pointer",
+    zIndex: "99999",
+    boxShadow: "0 5px 20px rgba(0,0,0,0.2)"
+  });
+
+  document.body.appendChild(installBtn);
+
+  // Check if already installed
+  function isInstalled() {
+    return window.matchMedia(
+      "(display-mode: standalone)"
+    ).matches || window.navigator.standalone === true;
+  }
+
+  if (isInstalled()) {
+    installBtn.style.display = "none";
+    return;
+  }
+
+  // Register Service Worker
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js")
+        .catch(error => {
+          console.error("Service Worker error:", error);
+        });
+    });
+  }
+
+  // Receive Chrome install event
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    deferredPrompt = event;
+    installBtn.style.display = "block";
+  });
+
+  // Install button click
+  installBtn.addEventListener("click", async () => {
+
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+
+      const result = await deferredPrompt.userChoice;
+
+      if (result.outcome === "accepted") {
+        installBtn.style.display = "none";
+      }
+
+      deferredPrompt = null;
+      return;
+    }
+
+    // iPhone instructions
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+      alert(
+        "Safari браузерін ашып, Share → Add to Home Screen таңдаңыз."
+      );
+      return;
+    }
+
+    // Android or unsupported browser
+    alert(
+      "Орнату әзірге автоматты түрде қолжетімді емес.\n\n" +
+      "Chrome мәзірін (⋮) ашып, " +
+      "\"Add to Home screen\" таңдаңыз.\n\n" +
+      "Егер бұл опция жоқ болса, PWA талаптарын тексеру қажет."
+    );
+  });
+
+  // App installed
+  window.addEventListener("appinstalled", () => {
+    installBtn.style.display = "none";
+    deferredPrompt = null;
+  });
+
+})();
+</script>
+
 </body>
 </html>
